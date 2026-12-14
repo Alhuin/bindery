@@ -15,10 +15,13 @@ func file(name string, size int64) slskd.SearchFile {
 	return slskd.SearchFile{Filename: name, Size: size}
 }
 
+// Audio parts group by peer, folder and format. An ebook is one file, so a
+// folder of ebooks holds several books, each its own release.
 func TestReleasesGroupsByUserFolderAndFormat(t *testing.T) {
 	resp := []slskd.SearchResponse{
 		{Username: "alice", HasFreeUploadSlot: true, UploadSpeed: 500, Files: []slskd.SearchFile{
 			file(`Music\Frank Herbert\Dune\Dune.epub`, 900),
+			file(`Music\Frank Herbert\Dune\Dune Messiah.epub`, 800),
 			file(`Music\Frank Herbert\Dune\Dune.pdf`, 4000),
 			file(`Music\Frank Herbert\Dune\cover.jpg`, 50),
 			file(`Music\Frank Herbert\Dune\readme.txt`, 5),
@@ -28,12 +31,18 @@ func TestReleasesGroupsByUserFolderAndFormat(t *testing.T) {
 		}},
 	}
 	got := Releases("Soulseek", resp, "")
-	if len(got) != 3 {
-		t.Fatalf("got %d releases, want 3 (alice epub, alice pdf, bob mp3): %+v", len(got), got)
+	if len(got) != 4 {
+		t.Fatalf("got %d releases, want 4 (alice's two epubs, alice pdf, bob mp3): %+v", len(got), got)
 	}
 	by := map[string]int{}
 	for _, r := range got {
 		by[r.Soulseek.Username+"/"+r.Soulseek.Format]++
+		if r.Soulseek.Format == "epub" {
+			by[r.Title]++
+			if r.Soulseek.FileCount != 1 {
+				t.Errorf("ebook release = %+v", r)
+			}
+		}
 		if r.IndexerID != nil {
 			t.Errorf("IndexerID = %v, want nil", *r.IndexerID)
 		}
@@ -41,7 +50,7 @@ func TestReleasesGroupsByUserFolderAndFormat(t *testing.T) {
 			t.Errorf("release shape wrong: %+v", r)
 		}
 	}
-	if by["alice/epub"] != 1 || by["alice/pdf"] != 1 || by["bob/mp3"] != 1 {
+	if by["alice/epub"] != 2 || by["Dune [EPUB]"] != 1 || by["Dune Messiah [EPUB]"] != 1 || by["alice/pdf"] != 1 || by["bob/mp3"] != 1 {
 		t.Errorf("groups = %v", by)
 	}
 	// alice has a free slot, so her releases lead bob's queued one.
@@ -153,7 +162,10 @@ func TestSearchText(t *testing.T) {
 		want string
 	}{
 		{indexer.SourceQuery{Title: "Dune: Messiah", Author: "Frank Herbert"}, "Dune Herbert"},
-		{indexer.SourceQuery{Title: "-Dune's Heir!", Author: ""}, "Dunes Heir"},
+		{indexer.SourceQuery{Title: "-Dune's Heir!", Author: ""}, "Dune Heir"},
+		{indexer.SourceQuery{Title: "La Quête d'Ewilan", Author: "Pierre Bottero"}, "La Quête Ewilan Bottero"},
+		{indexer.SourceQuery{Title: "L’Épée de vérité", Author: "Terry Goodkind"}, "Épée de vérité Goodkind"},
+		{indexer.SourceQuery{Title: "Aujourd'hui qu'il pleut"}, "Aujourd hui qu il pleut"},
 		{indexer.SourceQuery{Title: "One Two Three Four Five Six Seven Eight", Author: "A B"}, "One Two Three Four Five Six B"},
 		{indexer.SourceQuery{Text: "  free -text  "}, "free text"},
 		{indexer.SourceQuery{}, ""},

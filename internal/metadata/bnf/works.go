@@ -223,6 +223,14 @@ func primaryAuthor(ed edition, authorID string) *credit {
 			first = c
 		}
 	}
+	// A record awaiting cataloguing can name its only person in 701 or 702
+	// with no role. Reached through that person's authority link, it is that
+	// person's book.
+	if authorID != "" && len(ed.credits) == 1 {
+		if c := &ed.credits[0]; c.roleless && c.authorityID == authorID {
+			return c
+		}
+	}
 	return first
 }
 

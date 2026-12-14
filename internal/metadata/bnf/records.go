@@ -50,6 +50,7 @@ type credit struct {
 	surname     string
 	forename    string
 	author      bool
+	roleless    bool // neither a relator code ($4) nor a role text ($c)
 }
 
 // sortName is the catalogue form, "Carroll, Lewis".
@@ -467,6 +468,7 @@ func recordCredits(r marcRecord) []credit {
 				surname:  surname,
 				forename: cleanName(df.first("b")),
 				author:   isAuthorCredit(tag, df),
+				roleless: len(df.all("4"))+len(df.all("c")) == 0,
 			}
 			if id := df.first("3"); authorityIDRe.MatchString(id) {
 				c.authorityID = id

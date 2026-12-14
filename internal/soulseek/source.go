@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/vavallee/bindery/internal/downloader/slskd"
 	"github.com/vavallee/bindery/internal/indexer"
@@ -140,7 +141,20 @@ func SearchText(q indexer.SourceQuery) string {
 	return strings.Join(tw, " ")
 }
 
+// words splits s at anything but a letter or digit. Peers' file names split at
+// an apostrophe too ("d Ewilan", never "dEwilan"), so words does, dropping the
+// one-letter part (d, l, s), which only narrows the match.
 func words(s string) []string {
-	s = strings.NewReplacer("'", "", "’", "").Replace(s)
-	return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	var out []string
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !isApostrophe(r) }) {
+		parts := strings.FieldsFunc(w, isApostrophe)
+		for _, p := range parts {
+			if len(parts) == 1 || utf8.RuneCountInString(p) > 1 {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
+
+func isApostrophe(r rune) bool { return r == '\'' || r == '’' || r == 'ʼ' }

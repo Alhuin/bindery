@@ -36,7 +36,7 @@ func slskdSearchServer(t *testing.T, requests *atomic.Int32) *httptest.Server {
 			_, _ = w.Write([]byte(`{"isComplete":true,"responses":[{"username":"peer1","hasFreeUploadSlot":true,"queueLength":0,"uploadSpeed":2000000,
 				"files":[{"filename":"Books\\Frank Herbert - Dune.epub","size":2097152,"extension":"epub"}]}]}`))
 		default:
-			_, _ = w.Write([]byte(`{"isComplete":true}`))
+			_, _ = w.Write([]byte(`{"isComplete":true,"endedAt":"2026-01-01T00:00:00Z"}`))
 		}
 	})
 	srv := httptest.NewServer(mux)

@@ -2208,7 +2208,8 @@ wanted books never uses it.
   either **free slot** (the peer would start sending at once) or the length of
   its queue.
 - One result is one folder from one peer in one format, so a peer who shares an
-  EPUB and a PDF of the same book shows two results. Bindery reads the format
+  EPUB and a PDF of the same book shows two results. An ebook is one file, so a
+  folder of several ebooks shows one result per file. Bindery reads the format
   from the file extension and leaves out files that are not books or
   audiobooks. It does not guess an author or title it cannot read from the
   names.

@@ -263,6 +263,29 @@ func TestGroupWorks_AuthorFilter(t *testing.T) {
 	}
 }
 
+// A record awaiting cataloguing can name its only person in 702 with no role
+// (ark:/12148/cb488306754). The author refresh reaches it through that
+// person's authority link (bib.author2bib), so it is that person's book. A
+// search has no author to go by and still finds none in it.
+func TestGroupWorks_AuthorFilterKeepsSoleCreditWithNoRole(t *testing.T) {
+	bennett := df("702", "3", "16522810", "a", "Bennett", "b", "Robert Jackson")
+	ed, ok := parseRecord(record(t, bookLeader, df("200", "a", "Une larme de poison")+bennett))
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	if books := groupWorks([]edition{ed}, "16522810"); len(books) != 1 {
+		t.Errorf("author refresh = %+v, want the book", books)
+	}
+	if books := groupWorks([]edition{ed}, ""); len(books) != 1 || books[0].Author != nil {
+		t.Errorf("search = %+v, want the book with no author", books)
+	}
+	translated, _ := parseRecord(record(t, bookLeader, df("200", "a", "Titre")+
+		df("702", "3", "16522810", "a", "Bennett", "b", "Robert Jackson", "4", "730")))
+	if books := groupWorks([]edition{translated}, "16522810"); len(books) != 0 {
+		t.Errorf("translator = %+v, want no book", books)
+	}
+}
+
 func TestParseAuthority(t *testing.T) {
 	r := record(t, "     cx  a22        45  ",
 		df("200", "a", "Carroll", "b", "Lewis", "f", "1832-1898")+

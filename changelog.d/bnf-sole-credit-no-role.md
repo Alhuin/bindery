@@ -1,0 +1,2 @@
+### Fixed
+- **New BnF records awaiting cataloguing appear in their author's catalogue.** Such a record can name its only person in 701 or 702 with no role, so Bindery found no author in it and an author refresh dropped it, even though BnF links it to that author. When the record names that one person and nobody else, the refresh now keeps it as their book. A translator or illustrator credited with a role is still never taken for the author.

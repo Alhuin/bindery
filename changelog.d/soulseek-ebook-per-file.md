@@ -1,0 +1,2 @@
+### Changed
+- **Each ebook a Soulseek peer shares is its own result.** Results were grouped by folder, so a peer folder holding several different ebooks became one result named after the folder ("Biblio Alexandriz [EPUB]"), which the relevance filter then dropped, and grabbing it would have fetched every book in it. An ebook is one file, so it is now one result named after the file. Audiobook folders still group their parts.

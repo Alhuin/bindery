@@ -57,10 +57,11 @@ type group struct {
 	size  int64
 }
 
-// Releases groups the files of responses by peer, folder and format and returns
-// one release per group, best placed peers first. mediaType narrows what is
-// kept: "ebook" keeps only ebook formats, "audiobook" only audio, anything else
-// keeps both. name labels every result (IndexerName).
+// Releases groups the files of responses by peer, folder and format (an ebook
+// file is a group of its own) and returns one release per group, best placed
+// peers first. mediaType narrows what is kept: "ebook" keeps only ebook formats,
+// "audiobook" only audio, anything else keeps both. name labels every result
+// (IndexerName).
 func Releases(name string, responses []slskd.SearchResponse, mediaType string) []newznab.SearchResult {
 	groups := map[groupKey]*group{}
 	var order []groupKey
@@ -90,6 +91,9 @@ func Releases(name string, responses []slskd.SearchResponse, mediaType string) [
 				dir = p[:i]
 			}
 			k := groupKey{user: user, dir: dir, ext: ext}
+			if ebookFormats[ext] {
+				k.dir = p // an ebook is one file: a folder of them holds several books
+			}
 			g := groups[k]
 			if g == nil {
 				g = &group{resp: resp, dir: dir, ext: ext}
