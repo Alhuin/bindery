@@ -1,0 +1,2 @@
+### Fixed
+- **Soulseek results no longer vanish when slskd is still collecting them.** slskd restarts its search timer on every response, so a search that kept getting answers ran into Bindery's 20 second source budget and was dropped with "timed out after 20s". Bindery now stops the search in time to read what it found, and waits for slskd to save the responses before reading them, so books that are not widely shared show their Soulseek results.

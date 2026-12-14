@@ -61,6 +61,7 @@ type SearchResponse struct {
 type searchState struct {
 	ID         string           `json:"id"`
 	IsComplete bool             `json:"isComplete"`
+	EndedAt    *string          `json:"endedAt"`
 	Responses  []SearchResponse `json:"responses"`
 }
 
@@ -144,7 +145,15 @@ func (c *Client) Search(ctx context.Context, text string) ([]SearchResponse, err
 	if grace <= 0 {
 		grace = searchGrace
 	}
-	deadline := time.NewTimer(timeout + grace)
+	// Real slskd restarts its timer on every response, so a busy search may not
+	// be complete by timeout+grace, which is all an indexer source gets (20s).
+	// Stop it in time to read the responses before the caller's deadline.
+	stopAfter := timeout + grace
+	if dl, ok := ctx.Deadline(); ok {
+		left := time.Until(dl)
+		stopAfter = min(stopAfter, left-min(2*time.Second, left/10))
+	}
+	deadline := time.NewTimer(stopAfter)
 	defer deadline.Stop()
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
@@ -169,6 +178,21 @@ poll:
 				finished = true
 				break poll
 			}
+		}
+	}
+
+	// slskd reports a search complete before it saves the responses, which it
+	// writes with endedAt a moment later, so wait (briefly) for endedAt.
+	wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	for wctx.Err() == nil {
+		var st searchState
+		if _, err := c.do(wctx, http.MethodGet, path, maxStateBytes, &st); err == nil && st.EndedAt != nil {
+			break
+		}
+		select {
+		case <-wctx.Done():
+		case <-time.After(interval / 10):
 		}
 	}
 

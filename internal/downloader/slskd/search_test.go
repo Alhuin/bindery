@@ -25,6 +25,7 @@ type searchFake struct {
 	cancels    int
 	polls      int
 	completeAt int    // poll count at which isComplete turns true; <0 never
+	endedAfter int    // polls past completeAt until the responses are saved
 	responses  string // JSON array for "responses"
 	rawFinal   string // when set, the body of the includeResponses read
 	postStatus int    // 0 means 200
@@ -88,6 +89,7 @@ func (f *searchFake) handler() http.Handler {
 		case http.MethodPut:
 			f.order = append(f.order, "PUT")
 			f.cancels++
+			f.completeAt = f.polls + 1 // stopped: complete from the next poll
 			w.WriteHeader(http.StatusNoContent)
 		case http.MethodGet:
 			if r.URL.Query().Get("includeResponses") == "true" {
@@ -95,17 +97,31 @@ func (f *searchFake) handler() http.Handler {
 					_, _ = w.Write([]byte(f.rawFinal))
 					return
 				}
-				_, _ = w.Write([]byte(`{"isComplete":true,"responses":` + f.responses + `}`))
+				responses := `[]`
+				if f.saved() {
+					responses = f.responses
+				}
+				_, _ = w.Write([]byte(`{"isComplete":true,"responses":` + responses + `}`))
 				return
 			}
 			f.polls++
 			done := f.completeAt >= 0 && f.polls >= f.completeAt
+			if f.saved() {
+				_, _ = w.Write([]byte(`{"isComplete":true,"endedAt":"2026-01-01T00:00:00Z"}`))
+				return
+			}
 			_, _ = fmt.Fprintf(w, `{"isComplete":%t}`, done)
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
 	})
 	return mux
+}
+
+// saved reports whether the responses are saved. Like slskd, the fake reports a
+// search complete before it saves them and sets endedAt.
+func (f *searchFake) saved() bool {
+	return f.completeAt >= 0 && f.polls >= f.completeAt+f.endedAfter
 }
 
 func newSearchClient(t *testing.T, f *searchFake) *Client {
@@ -125,7 +141,7 @@ const oneResponse = `[{"username":"peer1","hasFreeUploadSlot":true,"queueLength"
  "files":[{"filename":"Books\\Dune.epub","size":1000,"extension":"epub"}]}]`
 
 func TestSearchSuccess(t *testing.T) {
-	f := &searchFake{completeAt: 2, responses: oneResponse}
+	f := &searchFake{completeAt: 2, endedAfter: 3, responses: oneResponse}
 	c := newSearchClient(t, f)
 	got, err := c.Search(context.Background(), "dune herbert")
 	if err != nil {
@@ -190,6 +206,19 @@ func TestSearchTimeoutCancelsAndReadsWhatExists(t *testing.T) {
 	}
 	if f.cancels != 1 || f.deletes != 1 {
 		t.Errorf("cancels=%d deletes=%d, want 1 and 1", f.cancels, f.deletes)
+	}
+}
+
+// Real slskd restarts its timer on every response, so a busy search may not be
+// complete by searchTimeout+searchGrace, which is all an indexer source gets.
+func TestSearchStopsWithinCallerDeadline(t *testing.T) {
+	f := &searchFake{completeAt: -1, endedAfter: 2, responses: oneResponse}
+	c := newSearchClient(t, f)
+	ctx, cancel := context.WithTimeout(context.Background(), c.searchTimeout+c.searchGrace)
+	defer cancel()
+	got, err := c.Search(ctx, "busy search")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %v, %v", got, err)
 	}
 }
 
